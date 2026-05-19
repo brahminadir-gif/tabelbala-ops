@@ -3,9 +3,10 @@ import { useState, useEffect } from 'react';
 import {
   LayoutDashboard, ClipboardList, Users, Calendar,
   ShieldCheck, GitBranch, Wifi, WifiOff, Menu, X,
-  Zap, RefreshCw, Plus, Bell
+  Zap, RefreshCw, Plus, LogOut, UserCog
 } from 'lucide-react';
 import { syncOfflineData } from '../lib/supabase';
+import { ROLE_LABELS, ROLE_COLORS } from '../lib/auth';
 import toast from 'react-hot-toast';
 
 const NAV_ITEMS = [
@@ -17,11 +18,13 @@ const NAV_ITEMS = [
   { path: '/organigramme', icon: GitBranch,       label: 'Organigramme' },
 ];
 
-export default function Layout() {
+export default function Layout({ user, onLogout }) {
   const [open, setOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const navigate = useNavigate();
+
+  const isAdmin = user?.role === 'admin' || user?.role === 'chef_etablissement';
 
   useEffect(() => {
     const on  = () => { setOnline(true);  handleSync(); };
@@ -39,6 +42,10 @@ export default function Layout() {
       if (synced > 0) toast.success(`${synced} enregistrement(s) synchronisé(s)`);
     } catch (e) { console.error(e); }
     finally { setSyncing(false); }
+  };
+
+  const handleLogoutClick = () => {
+    if (confirm('Voulez-vous vous déconnecter ?')) onLogout();
   };
 
   const Sidebar = ({ mobile = false }) => (
@@ -80,11 +87,33 @@ export default function Layout() {
             {({ isActive }) => (
               <>
                 <item.icon size={17} strokeWidth={isActive ? 2.5 : 2} />
-                <span className={`font-medium ${isActive ? '' : ''}`}>{item.label}</span>
+                <span className="font-medium">{item.label}</span>
               </>
             )}
           </NavLink>
         ))}
+
+        {/* Utilisateurs — admin seulement */}
+        {isAdmin && (
+          <NavLink
+            to="/utilisateurs"
+            onClick={() => mobile && setOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150 ${
+                isActive
+                  ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
+                  : 'text-[#7d8590] hover:text-[#e6edf3] hover:bg-[#1c2128] border border-transparent'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <UserCog size={17} strokeWidth={isActive ? 2.5 : 2} />
+                <span className="font-medium">Utilisateurs</span>
+              </>
+            )}
+          </NavLink>
+        )}
       </nav>
 
       {/* Quick Add */}
@@ -98,8 +127,8 @@ export default function Layout() {
         </button>
       </div>
 
-      {/* Footer */}
-      <div className="px-4 py-3 border-t border-[#30363d] space-y-1.5">
+      {/* Footer utilisateur */}
+      <div className="px-4 py-3 border-t border-[#30363d] space-y-2">
         <div className="flex items-center justify-between">
           <div className={`flex items-center gap-1.5 text-xs ${online ? 'text-green-400' : 'text-orange-400'}`}>
             {online ? <Wifi size={12} /> : <WifiOff size={12} />}
@@ -109,15 +138,29 @@ export default function Layout() {
             <button
               onClick={handleSync}
               disabled={syncing}
-              className={`text-xs text-[#7d8590] hover:text-amber-400 transition-colors flex items-center gap-1 ${syncing ? 'animate-spin' : ''}`}
+              className="text-xs text-[#7d8590] hover:text-amber-400 transition-colors"
               title="Synchroniser"
             >
               <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
             </button>
           )}
         </div>
-        <div className="text-[11px] text-[#7d8590]">
-          <span className="text-amber-500/80 font-semibold">BRAHMI Nadir</span> — Chef de Centrale
+        {/* Info utilisateur + déconnexion */}
+        <div className="flex items-center justify-between">
+          <div className="text-[11px]">
+            <span className="text-amber-500/80 font-semibold">{user?.prenom} {user?.nom}</span>
+            <br />
+            <span className={`${ROLE_COLORS[user?.role] || 'text-[#7d8590]'} text-[10px]`}>
+              {ROLE_LABELS[user?.role] || user?.role}
+            </span>
+          </div>
+          <button
+            onClick={handleLogoutClick}
+            className="p-1.5 rounded-lg text-[#7d8590] hover:text-red-400 hover:bg-red-400/10 transition-colors"
+            title="Se déconnecter"
+          >
+            <LogOut size={14} />
+          </button>
         </div>
       </div>
     </aside>
@@ -142,7 +185,7 @@ export default function Layout() {
           <span className="font-rajdhani font-bold text-amber-400 tracking-widest text-base">TABELBALA OPS</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className={`w-2 h-2 rounded-full ${online ? 'bg-green-400 animate-pulse-amber' : 'bg-orange-400'}`} />
+          <div className={`w-2 h-2 rounded-full ${online ? 'bg-green-400' : 'bg-orange-400'}`} />
           <button
             onClick={() => navigate('/interventions/nouvelle')}
             className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20"
