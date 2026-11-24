@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>CENTRALE TABELBALA — Conduite de centrale et simulation de circuits</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#0b121b; --panel:#111b27; --panel2:#162231; --line:#22344a; --text:#dbe6f2; --mute:#8aa0b8;
+    --accent:#f5a524; --accent2:#2ec4b6; --danger:#ff5d5d; --ok:#3ddc84;
+    --font: "Segoe UI", "Inter", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 var(--font);overflow:hidden;user-select:none}
+  button,select,input{font:inherit;color:inherit}
+  #app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:8px 12px;background:linear-gradient(180deg,#132131,#0f1a27);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:250px}
+  .brand svg{flex:none}
+  .brand b{display:block;font-size:16px;letter-spacing:.08em;color:#fff}
+  .brand small{display:block;color:var(--mute);font-size:11px;letter-spacing:.02em}
+  .tb{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .tb .sep{width:1px;height:24px;background:var(--line);margin:0 6px}
+  .btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .btn:hover{border-color:#3a5675;background:#1b2a3c}
+  .btn.primary{background:#1d3b2a;border-color:#2f6b47;color:#bff5d4}
+  .btn.primary.pause{background:#3b2f17;border-color:#7a5a1d;color:#ffe1a6}
+  .btn.danger{border-color:#6b2f2f;color:#ffc2c2}
+  .btn:disabled{opacity:.45;cursor:default}
+  select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 6px}
+  main{display:grid;grid-template-columns:210px 1fr 300px;min-height:0}
+  #palette{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px}
+  #palette h4{margin:10px 4px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .pitem{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+  .pitem:hover{background:var(--panel2)}
+  .pitem.on{background:#24364b;border-color:var(--accent)}
+  .pitem canvas{flex:none;background:#0d1620;border-radius:4px}
+  .pitem span{font-size:12px}
+  #stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:default}
+  #card{position:absolute;left:12px;top:12px;max-width:430px;background:rgba(17,27,39,.95);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px 10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #card h3{margin:0 24px 6px 0;font-size:14px;color:#fff}
+  #card ol{margin:0;padding-left:18px;color:#c6d4e3}
+  #card li{margin:3px 0}
+  #card .x{position:absolute;right:8px;top:6px;cursor:pointer;color:var(--mute);font-size:16px;background:none;border:0}
+  #hint{position:absolute;right:12px;bottom:10px;color:var(--mute);font-size:12px;background:rgba(11,18,27,.8);padding:4px 8px;border-radius:6px;pointer-events:none}
+  #toasts{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .toast{background:#3a1c1c;border:1px solid #7a3434;color:#ffd6d6;border-radius:6px;padding:6px 10px;box-shadow:0 4px 14px rgba(0,0,0,.4);animation:fade 5s forwards}
+  .toast.info{background:#17304a;border-color:#2f5d8a;color:#d6ecff}
+  @keyframes fade{0%{opacity:0;transform:translateY(-6px)}6%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+  #props{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:10px 12px}
+  #props h3{margin:2px 0 2px;font-size:15px;color:#fff}
+  #props .sub{color:var(--mute);font-size:12px;margin-bottom:10px}
+  .field{display:grid;grid-template-columns:1fr 120px;gap:6px;align-items:center;margin:6px 0}
+  .field label{color:#c6d4e3}
+  .field input[type=text],.field select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
+  .field .u{position:relative}
+  .field .u input{padding-right:26px}
+  .field .u em{position:absolute;right:7px;top:4px;color:var(--mute);font-style:normal}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:10px 0}
+  .box h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .meas{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-variant-numeric:tabular-nums}
+  .meas b{color:#fff;text-align:right;font-weight:600}
+  .meas span{color:var(--mute)}
+  .state{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .state.on{background:#173a26;color:var(--ok)} .state.off{background:#2a2f36;color:#b5c0cc} .state.bad{background:#3e1b1b;color:var(--danger)}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  table.mt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  table.mt td{padding:3px 2px;border-bottom:1px solid var(--line)} table.mt td:last-child{text-align:right;color:#fff}
+  #scope{background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 230px;grid-template-rows:190px;height:190px}
+  #scope.hidden{display:none}
+  .scw{position:relative;min-width:0;overflow:hidden}
+  #scv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#07100a}
+  #scopeSide{padding:8px 10px;border-left:1px solid var(--line);overflow:auto}
+  #scopeSide h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .tr{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px}
+  .tr i{width:14px;height:3px;border-radius:2px;flex:none}
+  .tr button{margin-left:auto;background:none;border:0;color:var(--mute);cursor:pointer}
+  footer{display:flex;gap:16px;align-items:center;padding:4px 12px;background:#0d1621;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
+  footer .lg{display:flex;gap:10px;margin-left:auto;align-items:center}
+  footer .lg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  #warn{color:var(--accent)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.on{display:flex}
+  .modal .in{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:720px;max-height:82vh;overflow:auto;padding:18px 22px;user-select:text}
+  .modal h2{margin:0 0 8px;color:#fff}
+  .modal h3{margin:14px 0 4px;color:var(--accent);font-size:14px}
+  .modal li{margin:3px 0}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px}
+
+  /* ---- onglets et vue conduite ---- */
+  .tabs{display:flex;gap:2px;background:#0b141e;border:1px solid var(--line);border-radius:8px;padding:2px}
+  .tab{background:none;border:0;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--mute);font-weight:600}
+  .tab.on{background:#24364b;color:#fff}
+  body.plant #tbSch, body.plant #schView{display:none!important}
+  body:not(.plant) #tbPlant, body:not(.plant) #plantView{display:none!important}
+  #schView{display:grid;grid-template-rows:1fr auto auto;min-height:0}
+  #plantView{display:grid;grid-template-rows:auto 1fr 185px;min-height:0}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{background:var(--panel2);border:0;padding:5px 10px;cursor:pointer;font-weight:600;color:var(--mute)}
+  .seg button.on[data-m=manu]{background:#3b2f17;color:#ffe1a6}
+  .seg button.on[data-m=auto]{background:#173a26;color:#9dffc8}
+  #kpis{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:6px 8px;background:#0d1621;border-bottom:1px solid var(--line)}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-width:0}
+  .kpi small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+  .kpi b{display:block;font-size:17px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi i{display:block;font-style:normal;color:var(--mute);font-size:11px;white-space:nowrap}
+  #pMain{display:grid;grid-template-columns:1fr 340px;min-height:0}
+  #synWrap{position:relative;min-width:0;min-height:0;overflow:hidden}
+  #syn{position:absolute;inset:0;width:100%;height:100%}
+  #pcard{position:absolute;left:12px;bottom:12px;max-width:470px;background:rgba(17,27,39,.95);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px 10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #pcard h3{margin:0 24px 6px 0;font-size:14px;color:#fff} #pcard ol{margin:0;padding-left:18px;color:#c6d4e3} #pcard li{margin:3px 0}
+  #pcard .x{position:absolute;right:8px;top:6px;cursor:pointer;color:var(--mute);font-size:16px;background:none;border:0}
+  #pcons{background:#1a2433;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+  #pcons summary{cursor:pointer;font-weight:700;color:#fff} #pcons ol{margin:6px 0 0;padding-left:18px;color:#c6d4e3;font-size:12.5px} #pcons li{margin:3px 0}
+  #ptoasts{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:460px}
+  .toast.warn{background:#3a2c12;border-color:#7a5a1d;color:#ffe1a6}
+  #pside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:10px 12px}
+  #pside h3{margin:2px 0 2px;font-size:15px;color:#fff} #pside .sub{color:var(--mute);font-size:12px;margin-bottom:8px}
+  #pside .note{background:#2a2412;border:1px solid #5e4c1d;color:#ffe1a6;border-radius:6px;padding:6px 8px;font-size:12px;margin:6px 0}
+  #pside .row.rg{align-items:center} #pside .row.rg span{color:var(--mute);font-size:12px} #pside .row.rg .btn{min-width:34px;justify-content:center;font-weight:700}
+  #sync{width:300px;height:190px;display:block;margin:auto}
+  table.gt{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  table.gt th{text-align:left;color:var(--mute);font-weight:600;padding:3px 2px;border-bottom:1px solid var(--line)}
+  table.gt td{padding:3px 2px;border-bottom:1px solid #1a2836} table.gt tr[data-id]{cursor:pointer} table.gt tr[data-id]:hover{background:#1b2a3c}
+  table.gt .m{color:var(--mute);font-size:11px}
+  #pBottom{display:grid;grid-template-columns:1fr 520px;border-top:1px solid var(--line);min-height:0}
+  #trendWrap{position:relative;min-width:0}
+  #trend{position:absolute;inset:0;width:100%;height:100%}
+  #pWin{position:absolute;right:56px;bottom:4px;font-size:11px;padding:2px 4px}
+  #logWrap{border-left:1px solid var(--line);display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--panel)}
+  #pTabs{display:flex;gap:2px;padding:4px 6px;border-bottom:1px solid var(--line)}
+  #pTabs button{background:none;border:0;color:var(--mute);padding:3px 10px;border-radius:5px;cursor:pointer;font-weight:600}
+  #pTabs button.on{background:#24364b;color:#fff}
+  #plog{overflow:auto;font-size:12px;user-select:text}
+  table.lt{width:100%;border-collapse:collapse} table.lt td{padding:2px 6px;border-bottom:1px solid #182635;vertical-align:top}
+  table.lt td:first-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;width:1%}
+  table.lt tr.decl td:last-child{color:#ff8a80} table.lt tr.alarme td:last-child{color:#ffd28a} table.lt tr.action td:last-child{color:#9cc9ff} table.lt tr.info td:last-child{color:#b5c3d2}
+  table.bt{width:100%;border-collapse:collapse;font-size:12.5px} table.bt td{padding:4px 8px;border-bottom:1px solid #182635} table.bt td:last-child{text-align:right;color:#fff;font-variant-numeric:tabular-nums}
+
+  /* ---- disposition téléphone (tactile) ---- */
+  .mOnly{display:none!important}
+  #propsWrap{display:flex;flex-direction:column;min-height:0;min-width:0}
+  #propsWrap #props{flex:1;min-height:0}
+  canvas{touch-action:none}
+  .fab{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:20}
+  .fab .btn{background:rgba(22,34,49,.94);padding:6px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  body.mobile footer{display:none}
+  body.mobile #card ol{display:none} body.mobile #card.open ol{display:block} body.mobile #card h3{margin:0 22px 0 0;cursor:pointer} body.mobile #card h3::after{content:'  ▾';color:var(--mute)}
+  body.mobile #card{top:6px;left:6px}
+  body.mobile .mOnly{display:flex!important}
+  body.mobile header{padding:4px 8px;gap:8px;min-height:44px}
+  body.mobile .brand{min-width:0;gap:0} body.mobile .brand div{display:none} body.mobile .brand svg{width:28px;height:28px}
+  body.mobile .tabs{flex:1;max-width:330px} body.mobile .tab{flex:1;padding:6px 6px;font-size:12.5px}
+  body.mobile #mMenu{margin-left:auto;font-size:18px;padding:4px 12px}
+  body.mobile header .tb{position:fixed;top:48px;right:6px;width:min(330px,94vw);max-height:calc(100vh - 58px);overflow:auto;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none}
+  body.mobile.drawer header .tb{display:flex}
+  body.mobile header .tb .sep{display:none}
+  body.mobile header .tb .btn, body.mobile header .tb select{width:100%;justify-content:center;padding:9px 10px;font-size:14px}
+  body.mobile header .tb .seg{width:100%} body.mobile header .tb .seg button{flex:1;padding:9px}
+  body.mobile #plantView{grid-template-rows:auto 1fr}
+  body.mobile #kpis{display:flex;overflow-x:auto;gap:6px;padding:4px 6px;scrollbar-width:none}
+  body.mobile .kpi{min-width:108px;padding:3px 8px;flex:none} body.mobile .kpi i{display:none} body.mobile .kpi b{font-size:15px} body.mobile .kpi small{font-size:9.5px}
+  body.mobile #pMain{grid-template-columns:1fr}
+  body.mobile #pside, body.mobile #propsWrap{position:fixed;top:0;right:0;bottom:0;width:min(390px,94vw);z-index:50;transform:translateX(105%);transition:transform .2s ease;box-shadow:-12px 0 30px rgba(0,0,0,.5);background:var(--panel)}
+  body.mobile.side-open #pside, body.mobile.props-open #propsWrap{transform:none}
+  body.mobile #propsWrap #props{border-left:0}
+  body.mobile .mClose{align-items:center;justify-content:space-between;padding:6px 2px 8px;font-weight:700;color:#fff;position:sticky;top:0;background:var(--panel);z-index:2}
+  body.mobile #propsWrap .mClose{padding:8px 12px}
+  body.mobile #pside .btn, body.mobile #props .btn{padding:8px 12px}
+  body.mobile #pBottom{position:fixed;left:0;right:0;bottom:0;height:62vh;z-index:48;grid-template-columns:1fr;grid-template-rows:45% 55%;background:var(--panel);box-shadow:0 -12px 30px rgba(0,0,0,.5);display:none}
+  body.mobile.sheet-open #pBottom{display:grid}
+  body.mobile #logWrap{border-left:0;border-top:1px solid var(--line)}
+  body.mobile .sheetX{position:absolute;right:8px;top:8px;z-index:3}
+  body.mobile #pTabs{padding-right:50px}
+  body.mobile #ptoasts{left:8px;right:8px;top:8px;max-width:none}
+  body.mobile main{grid-template-columns:1fr}
+  body.mobile #palette{position:fixed;top:0;left:0;bottom:0;width:min(250px,80vw);z-index:50;transform:translateX(-105%);transition:transform .2s ease;box-shadow:12px 0 30px rgba(0,0,0,.5)}
+  body.mobile.pal-open #palette{transform:none}
+  body.mobile .pitem{padding:7px 6px}
+  body.mobile #hint{display:none}
+  body.mobile #card{max-width:62vw;font-size:12px;padding:8px 10px}
+  body.mobile #card h3{font-size:13px}
+  body.mobile #scope{height:150px;grid-template-rows:150px;grid-template-columns:1fr 170px}
+  body.mobile footer .lg{display:none}
+  body.mobile .modal .in{max-width:94vw;max-height:88vh;padding:14px}
+  body.mobile .field{grid-template-columns:1fr 110px}
+  #printArea{display:none}
+  @media print{
+    @page{size:A4 landscape;margin:10mm}
+    html,body{background:#fff;color:#000;overflow:visible;height:auto}
+    #app,.modal{display:none!important}
+    #printArea{display:block}
+    #printArea .hd{display:flex;justify-content:space-between;border:1.5px solid #000;padding:6px 10px;font:12px Arial}
+    #printArea .hd b{font-size:16px;letter-spacing:.06em}
+    #printArea img{width:100%;max-height:150mm;object-fit:contain;border:1.5px solid #000;border-top:0}
+    #printArea table{width:100%;border-collapse:collapse;font:11px Arial;margin-top:6px}
+    #printArea td,#printArea th{border:1px solid #000;padding:2px 6px;text-align:left}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34"><rect x="1" y="1" width="32" height="32" rx="7" fill="#1a2b3e" stroke="#f5a524" stroke-width="1.5"/><path d="M19 5 L9 19 H16 L14 29 L25 14 H18 Z" fill="#f5a524"/></svg>
+      <div><b>CENTRALE TABELBALA</b><small>Conduite de centrale · Circuits électriques</small></div>
+    </div>
+    <div class="tabs"><button class="tab on" id="tabPlant">Conduite centrale</button><button class="tab" id="tabSch">Schéma électrique</button></div>
+    <div class="tb" id="tbPlant">
+      <select id="pCentrale" title="Centrale"><option value="tab1">Centrale Tabelbala 1</option><option value="tab2">Centrale Tabelbala 2</option></select>
+      <select id="pScen" title="Scénarios de conduite"><option value="">Scénarios de conduite…</option></select>
+      <span class="sep"></span>
+      <span class="seg" id="pMode" title="Mode de conduite"><button data-m="manu">MANUEL</button><button data-m="auto">AUTO</button></span>
+      <span class="sep"></span>
+      <button class="btn primary" id="pRun" title="Démarrer / pause (Espace)">⏸ Pause</button>
+      <button class="btn" id="pReset" title="Recommencer">⟲ Recommencer</button>
+      <select id="pSpeed" title="Vitesse de simulation"><option value="1">Temps réel</option><option value="5">×5</option><option value="20">×20</option><option value="60">×60 (1 min = 1 h)</option><option value="300">×300</option></select>
+      <select id="pSaison" title="Saison"><option value="ete">Été</option><option value="hiver">Hiver</option></select>
+      <select id="pMeteo" title="Météo"><option value="clair">Ciel clair</option><option value="nuages">Passages nuageux</option></select>
+      <button class="btn" onclick="document.getElementById('helpPlant').classList.add('on')">Aide</button>
+    </div>
+    <div class="tb" id="tbSch">
+      <button class="btn" id="bNew" title="Nouveau schéma">Nouveau</button>
+      <button class="btn" id="bOpen" title="Ouvrir un schéma (Ctrl+O)">Ouvrir</button>
+      <button class="btn" id="bSave" title="Enregistrer le schéma (Ctrl+S)">Enregistrer</button>
+      <button class="btn" id="bPng" title="Exporter une image PNG">Image PNG</button>
+      <button class="btn" id="bPrint" title="Imprimer le schéma (Ctrl+P)">Imprimer</button>
+      <span class="sep"></span>
+      <button class="btn" id="bUndo" title="Annuler (Ctrl+Z)">↶</button>
+      <button class="btn" id="bRedo" title="Rétablir (Ctrl+Y)">↷</button>
+      <button class="btn" id="bFit" title="Ajuster la vue (F)">Ajuster</button>
+      <span class="sep"></span>
+      <button class="btn primary" id="bRun" title="Démarrer / pause (Espace)">⏸ Pause</button>
+      <button class="btn" id="bReset" title="Remettre la simulation à zéro">⟲ Réinitialiser</button>
+      <select id="speed" title="Vitesse de simulation">
+        <option value="1">Temps réel</option>
+        <option value="0.5">Ralenti ×½</option>
+        <option value="0.1">Ralenti ×1/10</option>
+        <option value="0.01">Ralenti ×1/100</option>
+      </select>
+      <span class="sep"></span>
+      <select id="scen" title="Scénarios de formation"><option value="">Scénarios de formation…</option></select>
+      <button class="btn" id="bScope" title="Afficher / masquer l'oscilloscope">Oscilloscope</button>
+      <button class="btn" id="bHelp" title="Aide">Aide</button>
+    </div>
+  </header>
+  <div id="schView">
+  <main>
+    <aside id="palette"></aside>
+    <section id="stage">
+      <canvas id="cv"></canvas>
+      <div id="card" style="display:none"></div>
+      <div id="toasts"></div>
+      <div id="hint"></div>
+    </section>
+    <aside id="props"></aside>
+  </main>
+  <section id="scope">
+    <div class="scw"><canvas id="scv"></canvas></div>
+    <div id="scopeSide">
+      <h4>Oscilloscope</h4>
+      <div class="field" style="grid-template-columns:1fr 110px"><label>Base de temps</label>
+        <select id="tbase">
+          <option value="0.01">1 ms/div</option><option value="0.02">2 ms/div</option><option value="0.06">6 ms/div</option><option value="0.1">10 ms/div</option>
+          <option value="0.2">20 ms/div</option><option value="0.5">50 ms/div</option><option value="1">0,1 s/div</option><option value="2">0,2 s/div</option>
+          <option value="5">0,5 s/div</option><option value="10">1 s/div</option><option value="30">3 s/div</option>
+        </select></div>
+      <div id="traces"></div>
+      <div style="color:var(--mute);font-size:11px;margin-top:6px">Sélectionnez un composant puis « Tension » ou « Courant » dans le panneau de droite pour l'afficher (4 voies max).</div>
+    </div>
+  </section>
+  <footer>
+    <span id="stTime">t = 0 s</span><span id="stRun"></span><span id="stCount"></span><span id="warn"></span>
+    <span class="lg"><span><i style="background:#ff6b5b"></i>+ continu</span><span><i style="background:#4da3ff"></i>− continu</span><span><i style="background:#ffa62b"></i>alternatif</span><span><i style="background:#7f93a8"></i>hors tension</span></span>
+  </footer>
+  </div>
+  <section id="plantView">
+    <div id="kpis">
+      <div class="kpi"><small>Heure</small><b id="kClock">—</b><i id="kClockSub"></i></div>
+      <div class="kpi"><small>Fréquence</small><b id="kF">—</b><i>consigne 50 Hz</i></div>
+      <div class="kpi"><small>Tension 30 kV</small><b id="kV">—</b><i>jeu de barres principal</i></div>
+      <div class="kpi"><small>Consommation</small><b id="kC">—</b><i>somme des départs</i></div>
+      <div class="kpi"><small>Groupes</small><b id="kG">—</b><i>production diesel</i></div>
+      <div class="kpi"><small>Centrale PV</small><b id="kPV">—</b><i>injection</i></div>
+      <div class="kpi"><small>Réserve tournante</small><b id="kR">—</b><i id="kRSub"></i></div>
+      <div class="kpi"><small>Groupes en ligne</small><b id="kN">—</b><i id="kNSub"></i></div>
+    </div>
+    <div id="pMain">
+      <div id="synWrap"><canvas id="syn"></canvas><div id="ptoasts"></div></div>
+      <aside id="pside"><div id="pcons" style="display:none"></div><div id="pdetail"></div></aside>
+    </div>
+    <div id="pBottom">
+      <div id="trendWrap"><canvas id="trend"></canvas>
+        <select id="pWin"><option value="300">5 min</option><option value="1800">30 min</option><option value="7200">2 h</option><option value="86400">24 h</option></select></div>
+      <div id="logWrap"><div id="pTabs"><button class="on" data-t="journal">Journal des événements</button><button data-t="bilan">Bilan</button></div><div id="plog"></div></div>
+    </div>
+  </section>
+</div>
+<div class="modal" id="helpPlant"><div class="in">
+  <h2>Conduite de centrale — Guide rapide</h2>
+  <p>Le synoptique représente la centrale en réseau isolé : groupes diesel, transformateurs, jeux de barres 400 V / 5,5 kV / 11 kV / 30 kV, départs et centrale PV. La fréquence résulte de l'équilibre entre production et consommation.</p>
+  <h3>Commander</h3>
+  <ul>
+    <li>Cliquez sur un groupe, un départ, un disjoncteur, un transformateur ou la centrale PV : ses mesures et commandes apparaissent à droite.</li>
+    <li>Disjoncteur <b style="color:#e0453a">rouge plein = fermé</b>, <b style="color:#3ddc84">vert creux = ouvert</b>, <b style="color:#ffb020">orange clignotant = déclenché</b>.</li>
+    <li><b>Démarrer</b> un groupe : lancement, montée en vitesse, excitation, puis « Prêt au couplage ».</li>
+    <li><b>Coupler</b> : sur barre morte directement, sinon après synchronisation (synchronoscope : Δf &lt; 0,25 Hz, Δφ &lt; 12°, ΔU &lt; 6 %). Ajustez avec <b>Vitesse + / −</b>.</li>
+    <li>Une fois couplé, <b>Vitesse +</b> fait prendre de la charge au groupe (statisme 4 % en MANUEL).</li>
+  </ul>
+  <h3>Modes</h3>
+  <ul>
+    <li><b>MANUEL</b> : l'opérateur fait tout (démarrages, couplages, répartition, refermeture des départs, bridage PV).</li>
+    <li><b>AUTO</b> : la gestion de centrale maintient 50 Hz, répartit la charge, démarre / arrête les groupes selon la réserve tournante (réserve minimale + part de la production PV), limite le PV pour respecter le minimum technique, reprend après délestage ou black-out.</li>
+  </ul>
+  <h3>Protections simulées</h3>
+  <ul>
+    <li>Délestage fréquencemétrique : 49,0 / 48,6 / 48,2 Hz (0,5 s), par départ.</li>
+    <li>Départs et arrivées : I&gt; et I&gt;&gt; à temps constant (réglages du schéma unifilaire, modifiables).</li>
+    <li>Groupes : retour de puissance (5 % – 3 s), sous/surfréquence, surintensité, survitesse, faux couplage.</li>
+    <li>PV : découplage sur creux de tension ou fréquence anormale, reconnexion après 60 s avec rampe de 20 %/min, réduction de puissance au-dessus de 50,2 Hz.</li>
+  </ul>
+  <p style="text-align:right"><button class="btn" onclick="document.getElementById('helpPlant').classList.remove('on')">Fermer</button></p>
+</div></div>
+
+<div class="modal" id="help"><div class="in">
+  <h2>CENTRALE TABELBALA — Guide rapide</h2>
+  <p>Simulateur de circuits électriques libre et gratuit, sans inscription. Les calculs sont faits en temps réel par analyse nodale.</p>
+  <h3>Dessiner un schéma</h3>
+  <ul>
+    <li>Choisissez un composant dans la palette de gauche, puis <b>cliquez-glissez</b> sur la grille pour le poser entre deux points.</li>
+    <li>Reliez les composants avec des <b>fils</b> : les connexions se font uniquement aux extrémités (points de grille communs).</li>
+    <li>Un point rouge signale une borne non raccordée. Un point plein signale une jonction.</li>
+    <li><kbd>Échap</kbd> revient à l'outil de sélection. Glissez un composant pour le déplacer, ses extrémités pour l'étirer.</li>
+    <li><kbd>R</kbd> pivote le composant sélectionné, <kbd>Suppr</kbd> le supprime, <kbd>Ctrl+Z</kbd> annule.</li>
+    <li>Glissez dans le vide (ou clic droit) pour déplacer la vue, molette pour zoomer, <kbd>F</kbd> pour ajuster.</li>
+  </ul>
+  <h3>Commander le circuit</h3>
+  <ul>
+    <li><b>Clic</b> sur un interrupteur, un disjoncteur (ouvrir / réarmer), un fusible (remplacer), un groupe (marche / arrêt) ou un point de défaut.</li>
+    <li>Les <b>boutons-poussoirs</b> sont actionnés tant que le clic est maintenu.</li>
+    <li>Les <b>contacts</b> NO / NF suivent la bobine qui porte <b>le même nom</b> (ex. KM1). Une temporisation &gt; 0 donne un relais temporisé au travail.</li>
+  </ul>
+  <h3>Mesures et défauts</h3>
+  <ul>
+    <li>Voltmètre et ampèremètre affichent la valeur continue ou efficace (mode automatique).</li>
+    <li>Le panneau de droite donne tension, courant et puissance du composant sélectionné.</li>
+    <li>Défauts : « Court-circuit » ou « Coupure » sur n'importe quel composant, ou point de défaut commandé.</li>
+    <li>Disjoncteur : déclencheur thermique (surcharge, quelques secondes) et magnétique (court-circuit, retard réglable pour la sélectivité).</li>
+  </ul>
+  <h3>Fichiers</h3>
+  <ul><li>Les schémas s'enregistrent au format <b>.ctab.json</b>. Le dernier schéma est conservé automatiquement à la fermeture.</li></ul>
+  <p style="text-align:right"><button class="btn" onclick="document.getElementById('help').classList.remove('on')">Fermer</button></p>
+</div></div>
+
+<input type="file" id="fileIn" accept=".json,.ctab" style="display:none">
+<div id="printArea"></div>
+
+<script src="engine.js"></script>
+<script src="scenarios.js"></script>
+<script src="ui.js"></script>
+<script src="plant-data.js"></script>
+<script src="plant.js"></script>
+<script src="plant-ui.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>

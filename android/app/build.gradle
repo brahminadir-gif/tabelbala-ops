@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'dz.tabelbala.centrale'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dz.tabelbala.centrale'
+        minSdk 24
+        targetSdk 34
+        versionCode 200 + runNumber
+        versionName "2.0.${runNumber}"
+    }
+
+    signingConfigs {
+        tabelbala {
+            storeFile file('tabelbala.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: 'tabelbala'
+            keyAlias 'tabelbala'
+            keyPassword System.getenv('KEYSTORE_PASSWORD') ?: 'tabelbala'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.tabelbala
+        }
+        debug {
+            signingConfig signingConfigs.tabelbala
+        }
+    }
+
+    sourceSets {
+        main {
+            // L'interface web partagée (identique au logiciel Windows)
+            assets.srcDirs = ['../../web']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
